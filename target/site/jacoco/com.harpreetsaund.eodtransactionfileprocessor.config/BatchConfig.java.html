@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BatchConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">eod-transaction-file-processor</a> &gt; <a href="index.source.html" class="el_package">com.harpreetsaund.eodtransactionfileprocessor.config</a> &gt; <span class="el_source">BatchConfig.java</span></div><h1>BatchConfig.java</h1><pre class="source lang-java linenums">package com.harpreetsaund.eodtransactionfileprocessor.config;
+
+import com.harpreetsaund.transaction.avro.EodTransactionEvent;
+import com.harpreetsaund.eodtransactionfileprocessor.listener.BatchJobListener;
+import com.harpreetsaund.eodtransactionfileprocessor.model.EodTransaction;
+import com.harpreetsaund.eodtransactionfileprocessor.model.constants.EodTransactionFieldNames;
+import com.harpreetsaund.eodtransactionfileprocessor.processor.EodTransactionItemProcessor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
+import org.springframework.batch.core.configuration.annotation.EnableJdbcJobRepository;
+import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.Step;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.file.FlatFileItemReader;
+import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemReaderBuilder;
+import org.springframework.batch.infrastructure.item.file.mapping.BeanWrapperFieldSetMapper;
+import org.springframework.batch.infrastructure.item.file.mapping.FieldSetMapper;
+import org.springframework.batch.infrastructure.item.file.mapping.PatternMatchingCompositeLineMapper;
+import org.springframework.batch.infrastructure.item.file.transform.DelimitedLineTokenizer;
+import org.springframework.batch.infrastructure.item.file.transform.IncorrectTokenCountException;
+import org.springframework.batch.infrastructure.item.file.transform.LineTokenizer;
+import org.springframework.batch.infrastructure.item.kafka.KafkaItemWriter;
+import org.springframework.batch.infrastructure.item.kafka.builder.KafkaItemWriterBuilder;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Configuration
+@EnableBatchProcessing
+@EnableJdbcJobRepository(isolationLevelForCreate = Isolation.REPEATABLE_READ)
+<span class="fc" id="L43">public class BatchConfig implements InitializingBean {</span>
+
+<span class="fc" id="L45">    private static final Logger logger = LoggerFactory.getLogger(BatchConfig.class);</span>
+
+    @Value(&quot;${batch.chunk-size}&quot;)
+    private Integer chunkSize;
+
+    @Bean
+    public Job fileToKafkaJob(JobRepository jobRepository, Step fileToKafkaStep) {
+<span class="fc" id="L52">        return new JobBuilder(&quot;fileToKafkaJob&quot;, jobRepository).start(fileToKafkaStep).build();</span>
+    }
+
+    @Bean
+    public Step fileToKafkaStep(JobRepository jobRepository, PlatformTransactionManager platformTransactionManager,
+            FlatFileItemReader&lt;EodTransaction&gt; flatFileItemReader,
+            EodTransactionItemProcessor eodTransactionItemProcessor,
+            KafkaItemWriter&lt;String, EodTransactionEvent&gt; kafkaItemWriter, BatchJobListener batchJobListener) {
+<span class="fc" id="L60">        return new StepBuilder(&quot;fileToKafkaStep&quot;, jobRepository).&lt;EodTransaction, EodTransactionEvent&gt;chunk(100)</span>
+<span class="fc" id="L61">                .transactionManager(platformTransactionManager)</span>
+<span class="fc" id="L62">                .reader(flatFileItemReader)</span>
+<span class="fc" id="L63">                .processor(eodTransactionItemProcessor)</span>
+<span class="fc" id="L64">                .writer(kafkaItemWriter)</span>
+<span class="fc" id="L65">                .listener(batchJobListener)</span>
+<span class="fc" id="L66">                .faultTolerant()</span>
+<span class="fc" id="L67">                .skip(IncorrectTokenCountException.class)</span>
+<span class="fc" id="L68">                .build();</span>
+    }
+
+    @Bean
+    @StepScope
+    public FlatFileItemReader&lt;EodTransaction&gt; flatFileItemReader(
+            @Value(&quot;#{jobParameters['input.filepath']}&quot;) String filepath) {
+<span class="fc" id="L75">        DelimitedLineTokenizer lineTokenizer = new DelimitedLineTokenizer();</span>
+<span class="fc" id="L76">        lineTokenizer.setNames(EodTransactionFieldNames.getFieldNames());</span>
+<span class="fc" id="L77">        lineTokenizer.setDelimiter(&quot;,&quot;);</span>
+
+<span class="fc" id="L79">        BeanWrapperFieldSetMapper&lt;EodTransaction&gt; fieldSetMapper = new BeanWrapperFieldSetMapper&lt;&gt;();</span>
+<span class="fc" id="L80">        fieldSetMapper.setTargetType(EodTransaction.class);</span>
+
+<span class="fc" id="L82">        Map&lt;String, LineTokenizer&gt; tokenizers = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L83">        tokenizers.put(&quot;*&quot;, lineTokenizer);</span>
+
+<span class="fc" id="L85">        Map&lt;String, FieldSetMapper&lt;EodTransaction&gt;&gt; fieldSetMappers = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L86">        fieldSetMappers.put(&quot;*&quot;, fieldSetMapper);</span>
+
+<span class="fc" id="L88">        PatternMatchingCompositeLineMapper&lt;EodTransaction&gt; lineMapper = new PatternMatchingCompositeLineMapper&lt;&gt;(</span>
+                tokenizers, fieldSetMappers);
+
+<span class="pc" id="L91">        return new FlatFileItemReaderBuilder&lt;EodTransaction&gt;().name(&quot;flatFileItemReader&quot;)</span>
+<span class="fc" id="L92">                .strict(false)</span>
+<span class="nc" id="L93">                .targetType(EodTransaction.class)</span>
+<span class="nc" id="L94">                .resource(new FileSystemResource(filepath))</span>
+<span class="nc" id="L95">                .linesToSkip(1)</span>
+<span class="nc" id="L96">                .lineMapper(lineMapper)</span>
+<span class="nc" id="L97">                .build();</span>
+    }
+
+    @Bean
+    public KafkaItemWriter&lt;String, EodTransactionEvent&gt; kafkaItemWriter(
+            KafkaTemplate&lt;String, EodTransactionEvent&gt; kafkaTemplate) {
+<span class="fc" id="L103">        return new KafkaItemWriterBuilder&lt;String, EodTransactionEvent&gt;().kafkaTemplate(kafkaTemplate)</span>
+<span class="pc" id="L104">                .itemKeyMapper(event -&gt; event.getPayload().getTransactionId())</span>
+<span class="fc" id="L105">                .build();</span>
+    }
+
+    @Override
+    public void afterPropertiesSet() throws Exception {
+<span class="fc" id="L110">        logger.info(&quot;Batch configuration enabled.&quot;);</span>
+<span class="fc" id="L111">        logger.info(&quot;batch.chunk-size: {}&quot;, chunkSize);</span>
+<span class="fc" id="L112">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

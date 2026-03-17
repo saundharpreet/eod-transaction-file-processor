@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SftpConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">eod-transaction-file-processor</a> &gt; <a href="index.source.html" class="el_package">com.harpreetsaund.eodtransactionfileprocessor.config</a> &gt; <span class="el_source">SftpConfig.java</span></div><h1>SftpConfig.java</h1><pre class="source lang-java linenums">package com.harpreetsaund.eodtransactionfileprocessor.config;
+
+import io.micrometer.common.util.StringUtils;
+import org.apache.sshd.sftp.client.SftpClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.integration.file.remote.session.CachingSessionFactory;
+import org.springframework.integration.file.remote.session.SessionFactory;
+import org.springframework.integration.sftp.session.DefaultSftpSessionFactory;
+
+@Configuration
+<span class="fc" id="L16">public class SftpConfig implements InitializingBean {</span>
+
+<span class="fc" id="L18">    private static final Logger logger = LoggerFactory.getLogger(SftpConfig.class);</span>
+
+    @Value(&quot;${sftp.host}&quot;)
+    private String host;
+
+    @Value(&quot;${sftp.port}&quot;)
+    private Integer port;
+
+    @Value(&quot;${sftp.username}&quot;)
+    private String username;
+
+    @Value(&quot;${sftp.password}&quot;)
+    private String password;
+
+    @Bean
+    public SessionFactory&lt;SftpClient.DirEntry&gt; sessionFactory() {
+<span class="fc" id="L34">        DefaultSftpSessionFactory sessionFactory = new DefaultSftpSessionFactory();</span>
+<span class="fc" id="L35">        sessionFactory.setHost(host);</span>
+<span class="fc" id="L36">        sessionFactory.setPort(port);</span>
+<span class="fc" id="L37">        sessionFactory.setUser(username);</span>
+<span class="fc" id="L38">        sessionFactory.setPassword(password);</span>
+<span class="fc" id="L39">        sessionFactory.setAllowUnknownKeys(true);</span>
+
+<span class="fc" id="L41">        return new CachingSessionFactory&lt;&gt;(sessionFactory);</span>
+    }
+
+    @Override
+    public void afterPropertiesSet() throws Exception {
+<span class="fc" id="L46">        logger.info(&quot;SFTP configuration enabled.&quot;);</span>
+<span class="fc" id="L47">        logger.info(&quot;sftp.host: {}&quot;, host);</span>
+<span class="fc" id="L48">        logger.info(&quot;sftp.port: {}&quot;, port);</span>
+<span class="fc" id="L49">        logger.info(&quot;sftp.username: {}&quot;, username);</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        logger.info(&quot;sftp.password: {}&quot;, StringUtils.isBlank(password) ? &quot;&lt;blank&gt;&quot; : &quot;&lt;hidden&gt;&quot;);</span>
+<span class="fc" id="L51">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="jar://$MAVEN_REPOSITORY$/org/springframework/integration/spring-integration-jdbc/7.1.0-M2/spring-integration-jdbc-7.1.0-M2.jar!/org/springframework/integration/jdbc/schema-postgresql.sql" value="7b3c24b0-61cd-4979-96f8-23a19354ef1d" />
+  </component>
+</project>

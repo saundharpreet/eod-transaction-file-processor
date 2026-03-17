@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EodTransactionEventMapper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">eod-transaction-file-processor</a> &gt; <a href="index.source.html" class="el_package">com.harpreetsaund.eodtransactionfileprocessor.mapper</a> &gt; <span class="el_source">EodTransactionEventMapper.java</span></div><h1>EodTransactionEventMapper.java</h1><pre class="source lang-java linenums">package com.harpreetsaund.eodtransactionfileprocessor.mapper;
+
+import com.harpreetsaund.transaction.avro.*;
+import com.harpreetsaund.eodtransactionfileprocessor.model.EodTransaction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
+
+@Component
+<span class="fc" id="L16">public class EodTransactionEventMapper {</span>
+
+<span class="fc" id="L18">    private static final Logger logger = LoggerFactory.getLogger(EodTransactionEventMapper.class);</span>
+
+<span class="fc" id="L20">    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter</span>
+<span class="fc" id="L21">            .ofPattern(&quot;yyyy-MM-dd'T'hh:mm:ss'Z'&quot;);</span>
+
+    @Value(&quot;${outbound-channel.topic-name}&quot;)
+    private String outboundTopicName;
+
+    public EodTransactionEvent toEodTransactionEvent(EodTransaction eodTransaction) {
+<span class="fc" id="L27">        logger.debug(&quot;Mapping EodTransaction to EodTransactionEvent: {}&quot;, eodTransaction);</span>
+
+<span class="fc" id="L29">        EventHeaders eventHeaders = new EventHeaders();</span>
+<span class="fc" id="L30">        eventHeaders.setEventId(UUID.randomUUID().toString());</span>
+<span class="fc" id="L31">        eventHeaders.setEventType(&quot;EodTransactionEvent&quot;);</span>
+<span class="fc" id="L32">        eventHeaders.setEventTimestamp(Instant.now());</span>
+<span class="fc" id="L33">        eventHeaders.setSourceSystem(&quot;SFTP&quot;);</span>
+<span class="fc" id="L34">        eventHeaders.setTargetSystem(&quot;Kafka&quot;);</span>
+<span class="fc" id="L35">        eventHeaders.setTopicName(outboundTopicName);</span>
+<span class="fc" id="L36">        eventHeaders.setPayloadSchemaVersion(&quot;1&quot;);</span>
+
+<span class="fc" id="L38">        EventPayload eventPayload = new EventPayload();</span>
+<span class="fc" id="L39">        eventPayload.setTransactionId(eodTransaction.getTransactionId());</span>
+<span class="fc" id="L40">        eventPayload.setAccountNumber(eodTransaction.getAccountNumber());</span>
+<span class="fc" id="L41">        eventPayload.setTransactionType(mapTransactionType(eodTransaction.getType()));</span>
+<span class="fc" id="L42">        eventPayload.setAmount(new BigDecimal(eodTransaction.getAmount()).doubleValue());</span>
+<span class="fc" id="L43">        eventPayload.setCurrency(mapCurrency(eodTransaction.getCurrency()));</span>
+<span class="fc" id="L44">        eventPayload.setTransactionTimestamp(Instant.ofEpochMilli(eodTransaction.getTimestamp()));</span>
+<span class="fc" id="L45">        eventPayload.setMerchantName(eodTransaction.getMerchant());</span>
+<span class="fc" id="L46">        eventPayload.setChannel(mapChannel(eodTransaction.getChannel()));</span>
+
+<span class="fc" id="L48">        EodTransactionEvent eodTransactionEvent = new EodTransactionEvent();</span>
+<span class="fc" id="L49">        eodTransactionEvent.setHeaders(eventHeaders);</span>
+<span class="fc" id="L50">        eodTransactionEvent.setPayload(eventPayload);</span>
+
+<span class="fc" id="L52">        return eodTransactionEvent;</span>
+    }
+
+    public TransactionType mapTransactionType(String transactionType) {
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (transactionType == null) {</span>
+<span class="fc" id="L57">            throw new IllegalArgumentException(&quot;Transaction type cannot be null&quot;);</span>
+        }
+
+<span class="fc bfc" id="L60" title="All 3 branches covered.">        return switch (transactionType.toUpperCase()) {</span>
+<span class="fc" id="L61">        case &quot;DEBIT&quot; -&gt; TransactionType.DEBIT;</span>
+<span class="fc" id="L62">        case &quot;CREDIT&quot; -&gt; TransactionType.CREDIT;</span>
+<span class="fc" id="L63">        default -&gt; throw new IllegalArgumentException(&quot;Unknown transaction type: &quot; + transactionType);</span>
+        };
+    }
+
+    public Currency mapCurrency(String currency) {
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (currency == null) {</span>
+<span class="fc" id="L69">            throw new IllegalArgumentException(&quot;Currency cannot be null&quot;);</span>
+        }
+
+<span class="fc bfc" id="L72" title="All 5 branches covered.">        return switch (currency.toUpperCase()) {</span>
+<span class="fc" id="L73">        case &quot;CAD&quot; -&gt; Currency.CAD;</span>
+<span class="fc" id="L74">        case &quot;USD&quot; -&gt; Currency.USD;</span>
+<span class="fc" id="L75">        case &quot;EUR&quot; -&gt; Currency.EUR;</span>
+<span class="fc" id="L76">        case &quot;GBP&quot; -&gt; Currency.GBP;</span>
+<span class="fc" id="L77">        default -&gt; throw new IllegalArgumentException(&quot;Unknown currency: &quot; + currency);</span>
+        };
+    }
+
+    public Channel mapChannel(String channel) {
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (channel == null) {</span>
+<span class="fc" id="L83">            throw new IllegalArgumentException(&quot;Channel cannot be null&quot;);</span>
+        }
+
+<span class="fc bfc" id="L86" title="All 6 branches covered.">        return switch (channel.toUpperCase()) {</span>
+<span class="fc" id="L87">        case &quot;ATM&quot; -&gt; Channel.ATM;</span>
+<span class="fc" id="L88">        case &quot;ONLINE&quot; -&gt; Channel.ONLINE;</span>
+<span class="fc" id="L89">        case &quot;POS&quot; -&gt; Channel.POS;</span>
+<span class="fc" id="L90">        case &quot;ETRANSFER&quot; -&gt; Channel.ETRANSFER;</span>
+<span class="fc" id="L91">        case &quot;MOBILE&quot; -&gt; Channel.MOBILE;</span>
+<span class="fc" id="L92">        default -&gt; throw new IllegalArgumentException(&quot;Unknown channel: &quot; + channel);</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
